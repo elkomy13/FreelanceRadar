@@ -1,13 +1,11 @@
 from pydantic import BaseModel
 from typing import List
 
+from schemas.project import ProjectSchema
 
 
-class ProjectSchema(BaseModel):
-    title: str
-    description: str
-    project_skills: List[str]
-  
+
+
 
 class FreelancerProfileSchema(BaseModel):
     id: int

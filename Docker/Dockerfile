@@ -1,7 +1,17 @@
-FROM ghcr.io/astral-sh/uv:0.6.14-python3.10-bookworm
+
+FROM ghcr.io/astral-sh/uv:0.6.14-python3.12-bookworm
 
 WORKDIR /app
 
+ENV PATH="/app/.venv/bin:$PATH" \
+    UV_PROJECT_ENVIRONMENT=/app/.venv \
+    UV_HTTP_TIMEOUT=10000 \
+    PYTHONUNBUFFERED=1 \
+    HOME=/home/app \
+    XDG_DATA_HOME=/home/app/.local/share \
+    XDG_CACHE_HOME=/home/app/.cache
+
+# System dependencies
 RUN apt-get update && apt-get install -y \
     build-essential \
     libavif-dev \
@@ -21,36 +31,40 @@ RUN apt-get update && apt-get install -y \
     gnupg \
     && rm -rf /var/lib/apt/lists/*
 
-# Add Microsoft repository
+# Microsoft ODBC repository
 RUN curl -fsSL https://packages.microsoft.com/keys/microsoft.asc \
     | gpg --dearmor -o /usr/share/keyrings/microsoft-prod.gpg
 
 RUN echo "deb [arch=amd64,arm64 signed-by=/usr/share/keyrings/microsoft-prod.gpg] https://packages.microsoft.com/debian/12/prod bookworm main" \
     > /etc/apt/sources.list.d/mssql-release.list
 
-# Install Microsoft ODBC Driver 18
+# Microsoft ODBC Driver
 RUN apt-get update && ACCEPT_EULA=Y apt-get install -y \
     msodbcsql18 \
     && rm -rf /var/lib/apt/lists/*
 
-COPY src/pyproject.toml src/uv.lock* ./
+# Copy dependency files
+COPY backend/src/pyproject.toml backend/src/uv.lock ./
 
-ENV UV_HTTP_TIMEOUT=10000
-
-COPY src/pyproject.toml src/uv.lock* ./
-
-ENV UV_HTTP_TIMEOUT=10000
-
+# Install dependencies
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --no-dev
+    uv sync --no-dev --no-install-project
 
-COPY src/ /app/src/
+# Copy application
+COPY backend/src/ /app/backend/src/
 
-WORKDIR /app/src
+# Create writable application directories
+RUN mkdir -p \
+    /home/app/.local/share \
+    /home/app/.cache \
+    /app/backend/src \
+    && chown -R 1001:1001 /home/app /app/backend/src
 
-EXPOSE 8006
+# Run as non-root user
+USER 1001:1001
 
-CMD ["python", "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8006", "--workers", "1"]
+WORKDIR /app/backend/src
 
-       
+EXPOSE 8007
 
+CMD ["python", "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8007", "--workers", "1"]

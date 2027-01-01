@@ -1,6 +1,25 @@
 services:
+
+
+  init-permissions:
+    image: radar:v1.0.0
+    container_name: radar-init-permissions
+    user: root
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - "mkdir -p /home/app/.local/share /home/app/.cache && chown -R 1001:1001 /home/app"
+    volumes:
+      - fastapi_data:/home/app
+    restart: "no"
+
   fastapi:
-    image: Radar:v1.0.0
+    image: radar:v1.0.0
+
+    container_name: radar-fastapi-container
+
+    build:
+      context: ..
+      dockerfile: Docker/Dockerfile
 
     user: "1001:1001"
 
@@ -8,40 +27,42 @@ services:
       - "44"
       - "109"
 
-    build:
-      context: ..
-      dockerfile: Docker/Dockerfile
-
     command:
       [
+        "/app/.venv/bin/python",
+        "-m",
         "uvicorn",
         "main:app",
         "--app-dir",
-        "/app/src",
+        "/app/backend/src",
         "--host",
         "0.0.0.0",
         "--port",
         "8007",
         "--workers",
-        "1"
+        "1",
+        "--reload",
+        "--reload-dir",
+        "/app/backend/src"
       ]
-
-    container_name: radar-fastapi-container
 
     ports:
       - "8007:8007"
-
 
     restart: unless-stopped
 
     env_file:
       - ./.env.app
 
-
     volumes:
-      - .../src/:/app/
+      - ../backend/src/:/app/backend/src/
+      - fastapi_data:/home/app
 
     environment:
+      HOME: /home/app
+      XDG_DATA_HOME: /home/app/.local/share
+      XDG_CACHE_HOME: /home/app/.cache
+
       OLLAMA_HOST: http://ollama:11434
       OLLAMA_MODEL: ${OLLAMA_MODEL:-gemma4:e4b-it-qat}
 
@@ -50,11 +71,15 @@ services:
     depends_on:
       ollama:
         condition: service_healthy
+      init-permissions:
+        condition: service_completed_successfully
 
 
   ollama:
     image: ollama/ollama:latest
+
     container_name: radar-ollama-container
+
     restart: always
 
     environment:
@@ -80,9 +105,12 @@ services:
       retries: 10
       start_period: 10s
 
+
   ollama-pull:
     image: ollama/ollama:latest
+
     container_name: radar-ollama-pull-container
+
     restart: "no"
 
     depends_on:
@@ -96,8 +124,9 @@ services:
       [
         "/bin/sh",
         "-c",
-        "ollama pull ${OLLAMA_MODEL:-gemma4:e4b-it-qat}"
+        "ollama pull ${OLLAMA_MODEL:-qwen3:1.7b} && echo 'Model pulled successfully.' || echo 'Failed to pull model.'"
       ]
+
 
 volumes:
   fastapi_data:
