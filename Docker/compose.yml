@@ -1,0 +1,104 @@
+services:
+  fastapi:
+    image: Radar:v1.0.0
+
+    user: "1001:1001"
+
+    group_add:
+      - "44"
+      - "109"
+
+    build:
+      context: ..
+      dockerfile: Docker/Dockerfile
+
+    command:
+      [
+        "uvicorn",
+        "main:app",
+        "--app-dir",
+        "/app/src",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8007",
+        "--workers",
+        "1"
+      ]
+
+    container_name: radar-fastapi-container
+
+    ports:
+      - "8007:8007"
+
+
+    restart: unless-stopped
+
+    env_file:
+      - ./.env.app
+
+
+    volumes:
+      - .../src/:/app/
+
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-gemma4:e4b-it-qat}
+
+    gpus: all
+
+    depends_on:
+      ollama:
+        condition: service_healthy
+
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: radar-ollama-container
+    restart: always
+
+    environment:
+      OLLAMA_KEEP_ALIVE: 24h
+      OLLAMA_NUM_PARALLEL: 2
+      OLLAMA_CONTEXT_LENGTH: 8192
+
+    volumes:
+      - ollama_data:/root/.ollama
+
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  ollama-pull:
+    image: ollama/ollama:latest
+    container_name: radar-ollama-pull-container
+    restart: "no"
+
+    depends_on:
+      ollama:
+        condition: service_healthy
+
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+
+    entrypoint:
+      [
+        "/bin/sh",
+        "-c",
+        "ollama pull ${OLLAMA_MODEL:-gemma4:e4b-it-qat}"
+      ]
+
+volumes:
+  fastapi_data:
+  ollama_data:
