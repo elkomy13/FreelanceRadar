@@ -8,17 +8,8 @@
   <em>فلتر الضوضاء. اختار شغل أنسب. واحمِ وقتك ومجهودك.</em>
 </p>
 
----
 
-## Contents
 
-- [النسخة العربية](#النسخة-العربية)
-- [English Version](#english-version)
-- [References](#references)
-
----
-
-# النسخة العربية
 
 ## ما هو **FreelanceRadar** ؟
 
